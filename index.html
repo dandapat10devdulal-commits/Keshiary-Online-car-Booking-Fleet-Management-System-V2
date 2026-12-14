@@ -334,7 +334,7 @@
 
 <script>
  // Google Sheet (Keshiary Online Car Booking & Fleet Management System V2)-এর Apps Script Web App URL
- var scriptURL = "https://script.google.com/macros/s/AKfycby1O7dwDIezGSQy6wOrBVo6Zuk90vG2ffan8EC4nl-i7iwM_3ErByZor3c9zjrOQ07t/exec";
+ var scriptURL = "https://script.google.com/macros/s/AKfycbxNtWPloaMXkLRbOIk68mzxfJ3XJ0d8oMA0v3IP99H4S0CIXJ-_xBRD5YV4AXsQeol9/exec";
  // Google Sheet ID
  var sheetId = "1Y6izwImLOFxyBk0g_QmfcUxTI5N1q64nzgKLR-vbadk";
 
@@ -505,7 +505,7 @@
 
  var cls = avail > 0 ? "fleet-chip on" : "fleet-chip off";
  var icon = avail > 0 ? "🟢" : "🔴";
- var safeModel = mName.replace(/'/g, "\'");
+ var safeModel = mName.replace(/'/g, "\\'");
  html += '<span class="' + cls + '" onclick="selectModelFromChip(\'' + safeModel + '\')">' + icon + ' ' + mName + ': ' + avail + '/' + tot + '</span>';
  });
 
