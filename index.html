@@ -337,8 +337,7 @@
 </div>
 
 <script>
- // ⚠️ নিচের লাইনে আপনার নতুন Deploy করা Apps Script Web App URL-টি বসান:
- var scriptURL = "PASTE_YOUR_NEW_WEB_APP_URL_HERE";
+ var scriptURL = "https://script.google.com/macros/s/AKfycby1O7dwDIezGSQy6wOrBVo6Zuk90vG2ffan8EC4nl-i7iwM_3ErByZor3c9zjrOQ07t/exec";
  var sheetId = "1Y6izwImLOFxyBk0g_QmfcUxTI5N1q64nzgKLR-vbadk";
 
  var now = new Date();
@@ -648,9 +647,9 @@
  var hh = String(tNow.getHours()).padStart(2, "0");
  var mm = String(tNow.getMinutes()).padStart(2, "0");
  var ss = String(tNow.getSeconds()).padStart(2, "0");
- banner.innerText = "🟡 শিট পড়া হয়েছে (" + hh + ":" + mm + ":" + ss + ") — বুকিং সেভ ও সার্চের জন্য Apps Script URL বসান";
+ banner.innerText = "🟡 শিট পড়া হয়েছে (" + hh + ":" + mm + ":" + ss + ") — বুকিং সেভ ও সার্চের জন্য Apps Script New Version Deploy করুন";
  } else {
- banner.innerText = "⚠️ নতুন Apps Script Web App URL বসান";
+ banner.innerText = "⚠️ Apps Script New Version Deploy করুন";
  updateModelAvailabilityUI();
  }
  });
@@ -658,10 +657,6 @@
 
  function syncLiveSheetData(isManual) {
  var banner = document.getElementById("liveSyncStatus");
- if (!scriptURL || scriptURL.indexOf("PASTE_YOUR") !== -1) {
- fetchDirectGvizFallback(banner);
- return;
- }
  if (isManual) {
  banner.innerText = "🔄 লাইভ রেট ও স্ট্যাটাস রিফ্রেশ হচ্ছে...";
  }
@@ -701,10 +696,6 @@
  var btn = document.getElementById("checkIdBtn");
  if (!rawInput) {
  alert("অনুগ্রহ করে আপনার বুকিং আইডি লিখুন (যেমন: BK-8692)।");
- return;
- }
- if (!scriptURL || scriptURL.indexOf("PASTE_YOUR") !== -1) {
- alert("আগে HTML কোডে আপনার নতুন Apps Script Web App URL বসান।");
  return;
  }
  var formattedId = rawInput.indexOf("BK-") === 0 ? rawInput : ("BK-" + rawInput.replace(/^BK/i, ""));
@@ -981,10 +972,6 @@
  if (!isAuto) alert("অনুগ্রহ করে 'গাড়ি ছাড়ার জায়গা' এবং 'কোথায় যাবেন (Drop)' দুটি ঘরই পূরণ করুন।");
  return;
  }
- if (!scriptURL || scriptURL.indexOf("PASTE_YOUR") !== -1) {
- if (!isAuto) alert("আগে HTML কোডে আপনার নতুন Apps Script Web App URL বসান।");
- return;
- }
 
  var currentPair = pickup.toLowerCase() + "||" + viaStop.toLowerCase() + "||" + drop.toLowerCase();
  if (isAuto && currentPair === lastQueriedPair) return;
@@ -1161,10 +1148,6 @@
  alert("অনুগ্রহ করে আগে Google Maps থেকে দূরত্ব (KM) বের করুন অথবা মোট দূরত্ব লিখুন।");
  return;
  }
- if (!scriptURL || scriptURL.indexOf("PASTE_YOUR") !== -1) {
- alert("আগে HTML কোডে আপনার নতুন Apps Script Web App URL বসান।");
- return;
- }
 
  var bookingId = generateBookingId();
  var todayFormatted = formatDateDDMMYYYY(localIsoDate);
@@ -1314,4 +1297,3 @@
 
 </body>
 </html>
-
