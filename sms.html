@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Sending SMS...</title>
+  <script>
+    window.onload = function() {
+      const params = new URLSearchParams(window.location.search);
+      const phone = params.get('phone');
+      const text = params.get('text') || '';
+      if (phone) {
+        window.location.href = 'sms:' + encodeURIComponent(phone) + '?body=' + encodeURIComponent(text);
+      } else {
+        document.body.innerHTML = "<p>ফোন নম্বর পাওয়া যায়নি।</p>";
+      }
+    };
+  </script>
+</head>
+<body>
+  <p style="font-family: sans-serif; text-align: center; margin-top: 50px;">SMS অ্যাপ খোলা হচ্ছে...</p>
+</body>
+</html>
