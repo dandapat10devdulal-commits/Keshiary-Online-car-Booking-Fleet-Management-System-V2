@@ -20,6 +20,7 @@
  .live-banner { background: #e3f2fd; border-bottom: 1.5px solid #bbdefb; padding: 10px 14px; font-size: 12.5px; color: #0d47a1; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
  .refresh-btn-large { background: linear-gradient(135deg, #1565c0, #0d47a1); color: #ffffff; border: none; border-radius: 8px; padding: 9px 15px; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 6px rgba(13, 71, 161, 0.25); }
  .refresh-btn-large:hover { background: #0a3880; }
+ .refresh-btn-large:active { transform: scale(0.97); }
 
  .fleet-dashboard { background: #f8fbff; border-bottom: 1.5px solid #d0e3ff; padding: 12px 15px; }
  .fleet-dash-header { font-size: 13px; font-weight: 700; color: #0d47a1; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
@@ -122,7 +123,7 @@
 
  <div class="live-banner">
  <span id="liveSyncStatus">🔄 লাইভ রেট চার্ট ও প্রাপ্যতা সিঙ্ক হচ্ছে...</span>
- <button type="button" class="refresh-btn-large" onclick="refreshFullPage()">🔄 পেজ রিফ্রেশ করুন</button>
+ <button type="button" class="refresh-btn-large" id="refreshPageBtn" onclick="forceHardRefresh()">🔄 পেজ রিফ্রেশ করুন</button>
  </div>
 
  <div class="fleet-dashboard">
@@ -378,10 +379,20 @@
  return parseFloat(cleaned) || 0;
  }
 
- function refreshFullPage() {
+ // সম্পূর্ণ ক্যাশ ক্লিয়ার করে পেজ ও লাইভ সিঙ্ক রিফ্রেশ করার ফাংশন
+ function forceHardRefresh() {
  var banner = document.getElementById("liveSyncStatus");
- banner.innerText = "🔄 সম্পূর্ণ পেজ রিফ্রেশ হচ্ছে...";
- window.location.reload();
+ var btn = document.getElementById("refreshPageBtn");
+ if (banner) banner.innerText = "🔄 লাইভ ডেটা ও পেজ রিফ্রেশ হচ্ছে...";
+ if (btn) {
+ btn.disabled = true;
+ btn.innerText = "⏳ রিফ্রেশ হচ্ছে...";
+ }
+ syncLiveSheetData(true);
+ setTimeout(function() {
+ var baseUrl = window.location.href.split("?")[0];
+ window.location.replace(baseUrl + "?v=" + Date.now());
+ }, 600);
  }
 
  var defaultRateChart = [
@@ -513,4 +524,817 @@
  chipsBox.innerHTML = html;
  document.getElementById("dashTotalCars").innerText = (totalActive + totalInactive);
  document.getElementById("dashActiveCars").innerText = totalActive;
- document.getElementById("dashInactiveCars").innerText
+ document.getElementById("dashInactiveCars").innerText = totalInactive;
+ }
+
+ function selectModelFromChip(modelName) {
+ var carSelect = document.getElementById("carModel");
+ for (var i = 0; i < carSelect.options.length; i++) {
+ if (normKey(carSelect.options[i].value) === normKey(modelName)) {
+ carSelect.selectedIndex = i;
+ handleModelChange();
+ break;
+ }
+ }
+ }
+
+ function rebuildCarDropdown(rateList) {
+ var carSelect = document.getElementById("carModel");
+ var previousSelected = carSelect.value;
+ carSelect.innerHTML = "";
+
+ rateList.forEach(function(item) {
+ var availInfo = liveAvailabilityData[normKey(item.model)];
+ var availCount = availInfo ? (Number(availInfo.available) || 0) : 1;
+ var isAvail = (!hasLiveAvailabilityLoaded || availCount > 0);
+
+ var opt = document.createElement("option");
+ opt.value = item.model;
+ opt.setAttribute("data-seat", item.seat || "");
+ opt.setAttribute("data-rate", item.rate);
+ opt.setAttribute("data-night", item.night);
+ opt.setAttribute("data-wait", item.wait);
+ opt.setAttribute("data-minkm", item.minKm || 300);
+
+ var dotPrefix = hasLiveAvailabilityLoaded ? (isAvail ? "🟢 " : "🔴 ") : "";
+ var statusTag = hasLiveAvailabilityLoaded ? (isAvail ? (" [" + availCount + " টি Active]") : " [Inactive / ব্যস্ত]") : "";
+ var seatLabel = item.seat ? (" (" + item.seat + " - ₹" + item.rate + "/কিমি)") : (" (₹" + item.rate + "/কিমি)");
+ opt.text = dotPrefix + item.model + seatLabel + statusTag;
+ if (hasLiveAvailabilityLoaded && !isAvail) {
+ opt.disabled = true;
+ }
+ carSelect.appendChild(opt);
+ });
+
+ var restored = false;
+ if (previousSelected) {
+ for (var i = 0; i < carSelect.options.length; i++) {
+ if (carSelect.options[i].value === previousSelected && !carSelect.options[i].disabled) {
+ carSelect.value = previousSelected;
+ restored = true;
+ break;
+ }
+ }
+ }
+ if (!restored) {
+ for (var j = 0; j < carSelect.options.length; j++) {
+ if (!carSelect.options[j].disabled) {
+ carSelect.selectedIndex = j;
+ break;
+ }
+ }
+ }
+ }
+
+ function fetchDirectGvizFallback(banner) {
+ var rateUrl = "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent("Rate Chart") + "&range=A2:G30&t=" + Date.now();
+ var slabUrl = "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent("Local Fixed Fare Chart") + "&range=A2:K30&t=" + Date.now();
+ var fleetUrl = "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent("Fleet & Driver List") + "&range=A2:M30&t=" + Date.now();
+
+ function parseGvizTable(txt) {
+ var s = txt.indexOf("{");
+ var e = txt.lastIndexOf("}");
+ if (s === -1 || e === -1) return [];
+ var obj = JSON.parse(txt.substring(s, e + 1));
+ return (obj && obj.table && obj.table.rows) ? obj.table.rows : [];
+ }
+
+ function cellVal(row, idx) {
+ if (!row || !row.c || !row.c[idx]) return "";
+ return row.c[idx].v !== null && row.c[idx].v !== undefined ? row.c[idx].v : "";
+ }
+
+ Promise.all([
+ fetch(rateUrl, { cache: "no-store" }).then(function(r) { return r.text(); }).then(parseGvizTable).catch(function() { return []; }),
+ fetch(slabUrl, { cache: "no-store" }).then(function(r) { return r.text(); }).then(parseGvizTable).catch(function() { return []; }),
+ fetch(fleetUrl, { cache: "no-store" }).then(function(r) { return r.text(); }).then(parseGvizTable).catch(function() { return []; })
+ ]).then(function(all) {
+ var rRows = all[0], sRows = all[1], fRows = all[2];
+ var rArr = [];
+ rRows.forEach(function(r) {
+ var m = String(cellVal(r, 0)).trim();
+ if (m) {
+ rArr.push({
+ model: m,
+ seats: String(cellVal(r, 1)).trim(),
+ ratePerKm: cellVal(r, 2),
+ minKm: cellVal(r, 3),
+ nightCharge: cellVal(r, 4),
+ waitingChargePerHr: cellVal(r, 6)
+ });
+ }
+ });
+ var sArr = [];
+ sRows.forEach(function(r) {
+ var m = String(cellVal(r, 0)).trim();
+ if (m) {
+ sArr.push({
+ model: m,
+ slabs: {
+ "0-10": cellVal(r, 1), "11-20": cellVal(r, 2), "21-30": cellVal(r, 3),
+ "31-40": cellVal(r, 4), "41-50": cellVal(r, 5), "51-60": cellVal(r, 6),
+ "61-70": cellVal(r, 7), "71-80": cellVal(r, 8), "81-90": cellVal(r, 9),
+ "91-100": cellVal(r, 10)
+ }
+ });
+ }
+ });
+ var modMap = {};
+ fRows.forEach(function(r) {
+ var vNo = String(cellVal(r, 0)).trim();
+ var mName = String(cellVal(r, 1)).trim();
+ var st = String(cellVal(r, 11)).trim().toLowerCase();
+ var av = String(cellVal(r, 12)).trim().toLowerCase();
+ if (!vNo || !mName) return;
+ if (!modMap[mName]) modMap[mName] = { model: mName, total: 0, available: 0 };
+ modMap[mName].total += 1;
+ if (st === "active" && av === "available") modMap[mName].available += 1;
+ });
+
+ if (rArr.length > 0) applyRatePayload(rArr, sArr);
+ if (Object.keys(modMap).length > 0) applyAvailabilityPayload(modMap);
+
+ var tNow = new Date();
+ var hh = String(tNow.getHours()).padStart(2, "0");
+ var mm = String(tNow.getMinutes()).padStart(2, "0");
+ var ss = String(tNow.getSeconds()).padStart(2, "0");
+ if (rArr.length > 0 || Object.keys(modMap).length > 0) {
+ banner.innerText = "🟢 লাইভ Sheet সিঙ্কড (" + hh + ":" + mm + ":" + ss + ")";
+ } else {
+ banner.innerText = "⚠️ সার্ভার সংযোগ চেক করুন";
+ updateModelAvailabilityUI();
+ }
+ });
+ }
+
+ function syncLiveSheetData(isManual) {
+ var banner = document.getElementById("liveSyncStatus");
+ if (isManual) {
+ banner.innerText = "🔄 লাইভ রেট ও স্ট্যাটাস রিফ্রেশ হচ্ছে...";
+ }
+
+ fetch(scriptURL + "?action=init&t=" + Date.now(), { cache: "no-store" })
+ .then(function(res) { return res.json(); })
+ .then(function(data) {
+ if (data && data.status === "success") {
+ applyRatePayload(data.rateChart, data.localFixedFareChart);
+ applyAvailabilityPayload(data.models);
+
+ var tNow = new Date();
+ var hh = String(tNow.getHours()).padStart(2, "0");
+ var mm = String(tNow.getMinutes()).padStart(2, "0");
+ var ss = String(tNow.getSeconds()).padStart(2, "0");
+ banner.innerText = "🟢 লাইভ Sheet সিঙ্কড (" + hh + ":" + mm + ":" + ss + ")";
+ } else {
+ fetchDirectGvizFallback(banner);
+ }
+ })
+ .catch(function() {
+ fetchDirectGvizFallback(banner);
+ });
+ }
+
+ setInterval(function() {
+ if (!document.hidden) syncLiveSheetData(false);
+ }, 15000);
+
+ document.addEventListener("visibilitychange", function() { if (!document.hidden) syncLiveSheetData(false); });
+ window.addEventListener("focus", function() { syncLiveSheetData(false); });
+
+ function searchBookingStatus() {
+ var rawInput = document.getElementById("searchBookingInput").value.trim().toUpperCase();
+ var resBox = document.getElementById("searchResultBox");
+ var btn = document.getElementById("checkIdBtn");
+ if (!rawInput) {
+ alert("অনুগ্রহ করে আপনার বুকিং আইডি লিখুন (যেমন: BK-8692)।");
+ return;
+ }
+ var formattedId = rawInput.indexOf("BK-") === 0 ? rawInput : ("BK-" + rawInput.replace(/^BK/i, ""));
+ resBox.style.display = "block";
+ resBox.className = "status-result-box pending";
+ resBox.innerHTML = "⏳ বুকিং আইডি <strong>" + formattedId + "</strong> খোঁজা হচ্ছে...";
+ btn.disabled = true;
+
+ fetch(scriptURL + "?action=search&bookingId=" + encodeURIComponent(formattedId) + "&t=" + Date.now(), { cache: "no-store" })
+ .then(function(r) { return r.json(); })
+ .then(function(data) {
+ btn.disabled = false;
+ if (data && data.found) {
+ var rawSt = String(data.bookingStatus || "").trim().toLowerCase();
+ var stLabel = "⏳ পেন্ডিং কনফার্মেশন (Pending Confirmation)";
+ var boxClass = "status-result-box pending";
+
+ if (rawSt.indexOf("complete") !== -1) {
+ stLabel = "🏁 ট্রিপ কমপ্লিট (Trip Complete)";
+ boxClass = "status-result-box completed";
+ } else if (rawSt.indexOf("confirm") !== -1 && rawSt.indexOf("pending") === -1) {
+ stLabel = "✅ কনফার্ম (Confirmed)";
+ boxClass = "status-result-box confirmed";
+ } else if (rawSt.indexOf("cancel") !== -1) {
+ stLabel = "❌ ক্যানসেল (Cancelled)";
+ boxClass = "status-result-box cancelled";
+ }
+
+ resBox.className = boxClass;
+ var ownerPh = data.ownerPhone || "9635178010";
+ var waOwnerLink = "https://wa.me/91" + String(ownerPh).replace(/[^0-9]/g, "") + "?text=" + encodeURIComponent("নমস্কার, আমার বুকিং আইডি " + data.bookingId + " সম্পর্কে জানতে চাইছি।");
+ var smsOwnerLink = "sms:" + String(ownerPh).replace(/[^0-9]/g, "") + "?body=" + encodeURIComponent("বুকিং আইডি: " + data.bookingId + " সম্পর্কে জানতে চাইছি।");
+
+ var timeLineHtml = "";
+ if (data.pickupDate || data.pickupTime || data.returnDate || data.returnTime) {
+ var startPart = '<strong>যাত্রা:</strong> ' + (data.pickupDate || "-") + (data.pickupTime ? ' (' + data.pickupTime + ')' : '');
+ var retPart = data.returnDate ? (' | <strong>ফেরা:</strong> ' + data.returnDate + (data.returnTime ? ' (' + data.returnTime + ')' : '')) : '';
+ timeLineHtml = '<div>' + startPart + retPart + '</div>';
+ }
+
+ resBox.innerHTML =
+ '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">' +
+ '<strong>🆔 ' + data.bookingId + '</strong>' +
+ '<strong>' + stLabel + '</strong>' +
+ '</div>' +
+ '<div class="confirmed-details-card">' +
+ '<div><strong>পার্টি:</strong> ' + data.customerName + ' | <strong>মডেল:</strong> ' + data.carModel + '</div>' +
+ '<div><strong>রুট:</strong> ' + data.pickup + ' ➔ ' + data.drop + '</div>' +
+ timeLineHtml +
+ '<div><strong>গাড়ির নাম্বার:</strong> <span style="color:#0d47a1;font-weight:700;">' + (data.assignedCar || "কনফার্ম হলে নির্ধারিত হবে") + '</span></div>' +
+ '<div><strong>ড্রাইভার:</strong> ' + (data.driverName || "-") + (data.driverPhone ? ' (<a href="tel:' + data.driverPhone + '">' + data.driverPhone + '</a>)' : '') + '</div>' +
+ '<div><strong>মালিক:</strong> ' + (data.ownerName || "Devdulal Dandapat") + ' (<a href="tel:' + ownerPh + '">' + ownerPh + '</a>)</div>' +
+ '<div style="margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;"><strong>মোট ভাড়া:</strong> ₹' + data.totalFare + ' | <strong>অ্যাডভান্স:</strong> ₹' + data.advancePaid + ' | <strong>বাকি (Due):</strong> <span style="color:#b91c1c;font-weight:700;">₹' + data.dueAmount + '</span></div>' +
+ '</div>' +
+ '<div class="action-links-row">' +
+ '<a class="btn-wa-direct" href="' + waOwnerLink + '" target="_blank">📲 ওনারকে WhatsApp</a>' +
+ '<a class="btn-sms-direct" href="' + smsOwnerLink + '">💬 ওনারকে SMS</a>' +
+ '</div>';
+ } else {
+ resBox.className = "status-result-box error";
+ resBox.innerHTML = '❌ বুকিং আইডি <strong>' + formattedId + '</strong> পাওয়া যায়নি। সঠিক আইডি দিয়ে আবার চেষ্টা করুন।';
+ }
+ })
+ .catch(function() {
+ btn.disabled = false;
+ resBox.className = "status-result-box error";
+ resBox.innerHTML = '⚠️ সার্ভারের সাথে সংযোগ করা যাচ্ছে না। অনুগ্রহ করে Apps Script New Version Deploy করুন।';
+ });
+ }
+
+ function updateModelAvailabilityUI() {
+ var model = document.getElementById("carModel").value;
+ var key = normKey(model);
+ var box = document.getElementById("availabilityBox");
+ var submitBtn = document.getElementById("submitBtn");
+ var submitSmsBtn = document.getElementById("submitSmsBtn");
+
+ if (!model) {
+ box.className = "avail-badge avail-no";
+ box.innerText = "🔴 এই মুহূর্তে কোনো গাড়ি বুকিংয়ের জন্য Active নেই";
+ submitBtn.disabled = true;
+ submitSmsBtn.disabled = true;
+ return;
+ }
+
+ if (hasLiveAvailabilityLoaded && liveAvailabilityData[key]) {
+ var info = liveAvailabilityData[key];
+ var availCount = Number(info.available) || 0;
+ if (availCount > 0) {
+ box.className = "avail-badge avail-yes";
+ box.innerText = "🟢 Active — এই মডেলের " + availCount + " টি গাড়ি এখন বুকিংয়ের জন্য খালি আছে";
+ if (!isSubmittingBooking) {
+ submitBtn.disabled = false;
+ submitSmsBtn.disabled = false;
+ }
+ } else {
+ box.className = "avail-badge avail-no";
+ box.innerText = "🔴 Inactive — এই মডেলের গাড়ি বর্তমানে ভাড়ায় ব্যস্ত বা বন্ধ আছে (বুকিং বন্ধ)";
+ submitBtn.disabled = true;
+ submitSmsBtn.disabled = true;
+ }
+ } else {
+ box.className = "avail-badge avail-check";
+ box.innerText = "✅ বুকিংয়ের জন্য উপলব্ধ (লাইভ সিঙ্ক প্রস্তুত)";
+ if (!isSubmittingBooking) {
+ submitBtn.disabled = false;
+ submitSmsBtn.disabled = false;
+ }
+ }
+ }
+
+ function checkAvailabilityForDates() {
+ var tDate = document.getElementById("travelDate").value;
+ var rDate = document.getElementById("returnDate").value;
+ if (tDate && (!rDate || rDate < tDate)) {
+ document.getElementById("returnDate").value = tDate;
+ }
+ autoDetectNightCharge();
+ updateModelAvailabilityUI();
+ }
+
+ function handleReturnDateChange() { autoDetectNightCharge(); }
+ function handleDistanceChange() { autoDetectNightCharge(); calculateFare(); }
+
+ function handleModelChange() {
+ var carSelect = document.getElementById("carModel");
+ var selectedOption = carSelect.options[carSelect.selectedIndex];
+ if (!selectedOption) return;
+ var nightRate = parseFloat(selectedOption.getAttribute("data-night")) || 300;
+ if (document.getElementById("nightChargeCheck").checked) {
+ document.getElementById("nightCharge").value = nightRate;
+ }
+ updateModelAvailabilityUI();
+ calculateFare();
+ }
+
+ function parseLocalDateTime(dateStr, timeStr) {
+ if (!dateStr || !timeStr) return null;
+ var d = dateStr.split("-").map(Number);
+ var t = timeStr.split(":").map(Number);
+ return new Date(d[0], d[1] - 1, d[2], t[0], t[1], 0, 0);
+ }
+
+ function hasNightHaltInWindow(winStartMs, winEndMs) {
+ if (winEndMs <= winStartMs) return false;
+ var cursor = new Date(winStartMs);
+ cursor.setHours(0, 0, 0, 0);
+ cursor.setDate(cursor.getDate() - 1);
+ var limitMs = winEndMs + 24 * 3600000;
+ while (cursor.getTime() <= limitMs) {
+ var nightStart = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 22, 0, 0, 0).getTime();
+ var nightEnd = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1, 5, 0, 0, 0).getTime();
+ var overlapStart = Math.max(winStartMs, nightStart);
+ var overlapEnd = Math.min(winEndMs, nightEnd);
+ if (overlapEnd - overlapStart >= 30 * 60000) {
+ return true;
+ }
+ cursor.setDate(cursor.getDate() + 1);
+ }
+ return false;
+ }
+
+ function autoDetectNightCharge() {
+ var tDate = document.getElementById("travelDate").value;
+ var rDate = document.getElementById("returnDate").value;
+ var tTime = document.getElementById("travelTime").value;
+ var rTime = document.getElementById("returnTime").value;
+ var roundTripKm = parseFloat(document.getElementById("distance").value) || 0;
+ var carSelect = document.getElementById("carModel");
+ var selectedOption = carSelect.options[carSelect.selectedIndex];
+ var nightRate = selectedOption ? (parseFloat(selectedOption.getAttribute("data-night")) || 300) : 300;
+ var noteEl = document.getElementById("nightCalcNote");
+
+ var startDt = parseLocalDateTime(tDate, tTime);
+ var endDt = parseLocalDateTime(rDate, rTime);
+
+ var isNight = false;
+ var explanation = "🌙 রাত ১০:০০ টার পর গন্তব্যে বা মাঝপথে অবস্থান করলে নাইট চার্জ যোগ হবে (যাতায়াতের সময় বাদ দিয়ে হিসাব করা হয়)।";
+
+ if (startDt && endDt && endDt.getTime() > startDt.getTime()) {
+ var oneWayKm = roundTripKm > 0 ? (roundTripKm / 2) : 0;
+ var oneWayTravelMs = (oneWayKm / 50) * 3600000;
+ var stayStartMs = startDt.getTime() + oneWayTravelMs;
+ var stayEndMs = endDt.getTime() - oneWayTravelMs;
+
+ if (stayEndMs > stayStartMs) {
+ isNight = hasNightHaltInWindow(stayStartMs, stayEndMs);
+ var oneWayHrs = Math.round((oneWayKm / 50) * 10) / 10;
+ if (isNight) {
+ explanation = "🌙 যাতায়াতের সময় (~" + oneWayHrs + " ঘণ্টা যাওয়া + ~" + oneWayHrs + " ঘণ্টা আসা) বাদ দিয়েও গন্তব্যে রাত ১০টার পর অবস্থান থাকায় নাইট চার্জ (₹" + nightRate + ") যোগ হয়েছে।";
+ } else {
+ explanation = "✅ যাতায়াতের সময় (~" + oneWayHrs + " ঘণ্টা যাওয়া + ~" + oneWayHrs + " ঘণ্টা আসা) বাদ দিলে গন্তব্যে রাত ১০টার পর হল্ট নেই — তাই নাইট চার্জ ₹0।";
+ }
+ } else {
+ isNight = false;
+ explanation = "✅ শুধুমাত্র যাতায়াতের জন্য রাত ১০টা পার হয়েছে (গন্তব্যে নাইট হল্ট নেই) — তাই নাইট চার্জ ₹0।";
+ }
+ } else if (tTime && (parseInt(tTime.split(":")[0], 10) >= 22 || parseInt(tTime.split(":")[0], 10) < 5)) {
+ isNight = true;
+ }
+
+ document.getElementById("nightChargeCheck").checked = isNight;
+ document.getElementById("nightCharge").value = isNight ? nightRate : 0;
+ if (noteEl) noteEl.innerText = explanation;
+ calculateFare();
+ }
+
+ function toggleNightCharge() {
+ var checked = document.getElementById("nightChargeCheck").checked;
+ var carSelect = document.getElementById("carModel");
+ var selectedOption = carSelect.options[carSelect.selectedIndex];
+ var nightRate = selectedOption ? (parseFloat(selectedOption.getAttribute("data-night")) || 300) : 300;
+ document.getElementById("nightCharge").value = checked ? nightRate : 0;
+ calculateFare();
+ }
+
+ function updateMapsLink() {
+ var pickup = document.getElementById("pickup").value.trim() || "Keshiary, West Bengal";
+ var viaStop = document.getElementById("viaStop").value.trim();
+ var drop = document.getElementById("drop").value.trim();
+ var linkEl = document.getElementById("googleMapsLink");
+ var mapplsEl = document.getElementById("mapplsLink");
+ var originEnc = encodeURIComponent(pickup);
+ if (drop) {
+ var wpParam = viaStop ? ("&waypoints=" + encodeURIComponent(viaStop)) : "";
+ linkEl.href = "https://www.google.com/maps/dir/?api=1&origin=" + originEnc + wpParam + "&destination=" + encodeURIComponent(drop) + "&travelmode=driving";
+ mapplsEl.href = viaStop
+ ? ("https://www.mappls.com/direction/" + originEnc + "/to/" + encodeURIComponent(viaStop) + "/to/" + encodeURIComponent(drop))
+ : ("https://www.mappls.com/direction/" + originEnc + "/to/" + encodeURIComponent(drop));
+ } else {
+ linkEl.href = "https://www.google.com/maps/dir/?api=1&origin=" + originEnc + "&travelmode=driving";
+ mapplsEl.href = "https://www.mappls.com/";
+ }
+ }
+
+ function checkMapsReady() {
+ var drop = document.getElementById("drop").value.trim();
+ if (!drop) {
+ alert("আগে 'কোথায় যাবেন (Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Google Maps বাটনে চাপ দিন।");
+ document.getElementById("drop").focus();
+ return false;
+ }
+ updateMapsLink();
+ return true;
+ }
+
+ function checkMapplsReady() {
+ var drop = document.getElementById("drop").value.trim();
+ if (!drop) {
+ alert("আগে 'কোথায় যাবেন (Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Mappls (টোল ও রুট) বাটনে চাপ দিন।");
+ document.getElementById("drop").focus();
+ return false;
+ }
+ updateMapsLink();
+ return true;
+ }
+
+ function scheduleAutoDistance() {
+ updateMapsLink();
+ clearTimeout(typingTimer);
+ var pickup = document.getElementById("pickup").value.trim();
+ var drop = document.getElementById("drop").value.trim();
+ if (pickup.length >= 2 && drop.length >= 2) {
+ typingTimer = setTimeout(function() { fetchGoogleMapsDistance(true); }, 1200);
+ }
+ }
+
+ function triggerAutoDistanceIfReady() {
+ clearTimeout(typingTimer);
+ var pickup = document.getElementById("pickup").value.trim();
+ var drop = document.getElementById("drop").value.trim();
+ if (pickup.length >= 2 && drop.length >= 2) {
+ fetchGoogleMapsDistance(true);
+ }
+ }
+
+ function fetchGoogleMapsDistance(isAuto) {
+ var pickup = document.getElementById("pickup").value.trim();
+ var viaStop = document.getElementById("viaStop").value.trim();
+ var drop = document.getElementById("drop").value.trim();
+ var btn = document.getElementById("calcDistBtn");
+ var statusBox = document.getElementById("distStatus");
+ var distInput = document.getElementById("distance");
+
+ if (!pickup || !drop) {
+ if (!isAuto) alert("অনুগ্রহ করে 'গাড়ি ছাড়ার জায়গা' এবং 'কোথায় যাবেন (Drop)' দুটি ঘরই পূরণ করুন।");
+ return;
+ }
+
+ var currentPair = pickup.toLowerCase() + "||" + viaStop.toLowerCase() + "||" + drop.toLowerCase();
+ if (isAuto && currentPair === lastQueriedPair) return;
+ lastQueriedPair = currentPair;
+
+ updateMapsLink();
+ btn.disabled = true;
+ btn.innerText = "Google Maps মাপছে...";
+ statusBox.style.display = "block";
+ statusBox.style.background = "#e3f2fd";
+ statusBox.style.color = "#0d47a1";
+ statusBox.innerText = viaStop
+ ? ("সরাসরি Google Maps থেকে (" + pickup + " ➔ ভায়া " + viaStop + " ➔ " + drop + ") দূরত্ব আনা হচ্ছে...")
+ : "সরাসরি Google Maps থেকে রাস্তার দূরত্ব আনা হচ্ছে, একটু অপেক্ষা করুন...";
+
+ var url = scriptURL + "?action=distance&origin=" + encodeURIComponent(pickup) +
+ "&destination=" + encodeURIComponent(drop) +
+ (viaStop ? ("&via=" + encodeURIComponent(viaStop)) : "") +
+ "&t=" + Date.now();
+
+ fetch(url, { cache: "no-store" })
+ .then(function(res) { return res.json(); })
+ .then(function(data) {
+ btn.disabled = false;
+ btn.innerText = "🗺️ Google Maps থেকে দূরত্ব নিন";
+ if (data && data.status === "success" && data.roundTripKm > 0) {
+ distInput.value = data.roundTripKm;
+ autoDetectNightCharge();
+ calculateFare();
+ statusBox.style.background = "#e8f5e9";
+ statusBox.style.color = "#1b5e20";
+ var routeTxt = viaStop ? (pickup + " ➔ " + viaStop + " ➔ " + drop) : (pickup + " ➔ " + drop);
+ statusBox.innerText = "✅ রুট (" + routeTxt + "): একপিঠ " + data.oneWayKm + " কিমি | আপ-ডাউন মোট: " + data.roundTripKm + " কিমি (" + (data.durationText || "") + ")";
+ } else {
+ lastQueriedPair = "";
+ statusBox.style.background = "#fff3e0";
+ statusBox.style.color = "#e65100";
+ statusBox.innerText = "⚠️ জায়গাটি খুঁজে পাওয়া যায়নি। জায়গার নাম ইংরেজিতে (যেমন: Kulbani, Belda) লিখুন অথবা নিজে কিমি লিখুন।";
+ }
+ })
+ .catch(function() {
+ lastQueriedPair = "";
+ btn.disabled = false;
+ btn.innerText = "🗺️ Google Maps থেকে দূরত্ব নিন";
+ statusBox.style.background = "#fff3e0";
+ statusBox.style.color = "#e65100";
+ statusBox.innerText = "⚠️ সার্ভারের সাথে সংযোগ হয়নি। Apps Script-এ নতুন কোড Deploy করুন অথবা নিজে কিমি লিখুন।";
+ });
+ }
+
+ function getLocalSlabFare(model, km) {
+ var slabs = liveLocalSlabMap[normKey(model)];
+ if (!slabs || km <= 0 || km > 100) return null;
+ var key = "";
+ if (km <= 10) key = "0-10";
+ else if (km <= 20) key = "11-20";
+ else if (km <= 30) key = "21-30";
+ else if (km <= 40) key = "31-40";
+ else if (km <= 50) key = "41-50";
+ else if (km <= 60) key = "51-60";
+ else if (km <= 70) key = "61-70";
+ else if (km <= 80) key = "71-80";
+ else if (km <= 90) key = "81-90";
+ else if (km <= 100) key = "91-100";
+ var val = slabs[key];
+ return (val && val > 0) ? { fare: val, slab: key } : null;
+ }
+
+ function calculateFare() {
+ var carSelect = document.getElementById("carModel");
+ var selectedOption = carSelect.options[carSelect.selectedIndex];
+ var model = carSelect.value;
+
+ var ratePerKm = selectedOption ? (parseFloat(selectedOption.getAttribute("data-rate")) || 12) : 12;
+ var waitRate = selectedOption ? (parseFloat(selectedOption.getAttribute("data-wait")) || 100) : 100;
+
+ var distance = parseFloat(document.getElementById("distance").value) || 0;
+ var waitingHours = parseFloat(document.getElementById("waitingHours").value) || 0;
+ var waitingCost = waitingHours > 0 ? Math.round(waitingHours * waitRate) : 0;
+ var nightCost = parseFloat(document.getElementById("nightCharge").value) || 0;
+ var advancePaid = parseFloat(document.getElementById("advancePaid").value) || 0;
+
+ if (waitingHours > 0) {
+ document.getElementById("waitRateNote").innerText = "প্রতি ঘণ্টা ₹" + waitRate + " × " + waitingHours + " ঘণ্টা";
+ } else {
+ document.getElementById("waitRateNote").innerText = "ওয়েটিং ঘণ্টা দিলে তবেই রেট (₹" + waitRate + "/ঘণ্টা) যোগ হবে";
+ }
+
+ var baseFare = 0;
+ var slabInfo = getLocalSlabFare(model, distance);
+
+ if (distance > 0 && distance <= 100 && slabInfo) {
+ baseFare = Math.round(slabInfo.fare);
+ document.getElementById("fareModeNote").innerText = "লোকাল ফিক্সড স্ল্যাব (" + slabInfo.slab + " কিমি)";
+ document.getElementById("kmSummary").innerText = distance + " কিমি (লোকাল ফিক্সড " + slabInfo.slab + " স্ল্যাব)";
+ } else if (distance > 100) {
+ baseFare = Math.round(distance * ratePerKm);
+ document.getElementById("fareModeNote").innerText = "১০১+ কিমি রেট অনুযায়ী (প্রতি কিমি ₹" + ratePerKm + ")";
+ document.getElementById("kmSummary").innerText = distance + " কিমি × ₹" + ratePerKm;
+ } else {
+ baseFare = 0;
+ document.getElementById("fareModeNote").innerText = "০–১০০ কিমি লোকাল ফিক্সড | ১০১+ কিমি রেট অনুযায়ী";
+ document.getElementById("kmSummary").innerText = "0 কিমি";
+ }
+
+ var totalFare = Math.round(baseFare + waitingCost + nightCost);
+ var dueAmount = Math.max(0, totalFare - advancePaid);
+
+ document.getElementById("waitingChargeDisplay").value = waitingCost;
+ document.getElementById("baseFareVal").innerText = baseFare;
+ document.getElementById("waitFareVal").innerText = waitingCost;
+ document.getElementById("nightFareVal").innerText = nightCost;
+ document.getElementById("advFareVal").innerText = advancePaid;
+ document.getElementById("dueFareVal").innerText = dueAmount;
+ document.getElementById("displayTotalFare").innerText = totalFare;
+
+ document.getElementById("totalFare").value = totalFare;
+ document.getElementById("dueAmount").value = dueAmount;
+ }
+
+ function generateBookingId() {
+ return "BK-" + Math.floor(1000 + Math.random() * 9000);
+ }
+
+ function formatDateDDMMYYYY(isoDate) {
+ if (!isoDate) return "";
+ var parts = isoDate.split("-");
+ return parts.length === 3 ? (parts[2] + "/" + parts[1] + "/" + parts[0]) : isoDate;
+ }
+
+ function formatTime12Hr(time24) {
+ if (!time24) return "";
+ var parts = time24.split(":");
+ var h = parseInt(parts[0], 10);
+ var ampm = h >= 12 ? "PM" : "AM";
+ h = h % 12 || 12;
+ return (h < 10 ? "0" + h : h) + ":" + parts[1] + " " + ampm;
+ }
+
+ function confirmBooking(sendMode) {
+ if (isSubmittingBooking) return;
+
+ var customerName = document.getElementById("custName").value.trim();
+ var customerPhone = document.getElementById("custPhone").value.trim();
+ var pickup = document.getElementById("pickup").value.trim();
+ var viaStop = document.getElementById("viaStop").value.trim();
+ var drop = document.getElementById("drop").value.trim();
+ var travelDate = document.getElementById("travelDate").value;
+ var travelTime = document.getElementById("travelTime").value;
+ var returnDate = document.getElementById("returnDate").value;
+ var returnTime = document.getElementById("returnTime").value;
+
+ var carSelect = document.getElementById("carModel");
+ var selectedOption = carSelect.options[carSelect.selectedIndex];
+ var carModel = carSelect.value;
+ var ratePerKm = selectedOption ? (parseFloat(selectedOption.getAttribute("data-rate")) || 12) : 12;
+ var waitRate = selectedOption ? (parseFloat(selectedOption.getAttribute("data-wait")) || 100) : 100;
+
+ var distance = parseFloat(document.getElementById("distance").value) || 0;
+ var waitingHours = parseFloat(document.getElementById("waitingHours").value) || 0;
+ var waitingCost = parseFloat(document.getElementById("waitingChargeDisplay").value) || 0;
+ var nightCost = parseFloat(document.getElementById("nightCharge").value) || 0;
+ var advancePaid = parseFloat(document.getElementById("advancePaid").value) || 0;
+ var totalFare = parseFloat(document.getElementById("totalFare").value) || 0;
+ var dueAmount = parseFloat(document.getElementById("dueAmount").value) || 0;
+
+ if (!customerName || !customerPhone || !pickup || !drop || !travelDate || !travelTime || !returnDate || !returnTime) {
+ alert("অনুগ্রহ করে নাম, মোবাইল নম্বর, গন্তব্য, যাত্রার তারিখ-সময় এবং ফেরার তারিখ-সময় পূরণ করুন।");
+ return;
+ }
+ if (!carModel || (selectedOption && selectedOption.disabled)) {
+ alert("এই মডেলের গাড়িটি বর্তমানে Inactive বা ভাড়ায় ব্যস্ত আছে। অনুগ্রহ করে অন্য একটি Active গাড়ি বেছে নিন।");
+ return;
+ }
+ if (distance <= 0) {
+ alert("অনুগ্রহ করে আগে Google Maps থেকে দূরত্ব (KM) বের করুন অথবা মোট দূরত্ব লিখুন।");
+ return;
+ }
+
+ isSubmittingBooking = true;
+ var bookingId = generateBookingId();
+ var todayFormatted = formatDateDDMMYYYY(localIsoDate);
+ var startDateFmt = formatDateDDMMYYYY(travelDate);
+ var startTimeFmt = formatTime12Hr(travelTime);
+ var stopDateFmt = formatDateDDMMYYYY(returnDate);
+ var stopTimeFmt = formatTime12Hr(returnTime);
+
+ var fullRouteText = viaStop
+ ? (pickup + " ➔ ভায়া " + viaStop + " ➔ " + drop)
+ : (pickup + " ➔ " + drop);
+
+ var slabInfo = getLocalSlabFare(carModel, distance);
+ var rateNoteText = (distance <= 100 && slabInfo)
+ ? ("লোকাল ফিক্সড স্ল্যাব " + slabInfo.slab + " কিমি: ₹" + slabInfo.fare)
+ : ("রেট ₹" + ratePerKm + "/কিমি");
+
+ var waBtn = document.getElementById("submitBtn");
+ var smsBtn = document.getElementById("submitSmsBtn");
+ waBtn.disabled = true;
+ smsBtn.disabled = true;
+ waBtn.innerText = "বুকিং সেভ হচ্ছে, অপেক্ষা করুন...";
+ smsBtn.innerText = "অপেক্ষা করুন...";
+
+ var bookingData = {
+ bookingId: bookingId,
+ bookingDate: todayFormatted,
+ customerName: customerName,
+ customerPhone: customerPhone,
+ carModel: carModel,
+ journeyStartDate: startDateFmt,
+ journeyStartTime: startTimeFmt,
+ journeyStopDate: stopDateFmt,
+ returnTime: stopTimeFmt,
+ pickup: pickup,
+ viaStop: viaStop,
+ drop: drop,
+ distance: distance,
+ ratePerKm: distance > 100 ? ratePerKm : "",
+ nightCharge: nightCost,
+ waitingHours: waitingHours,
+ waitingRate: waitingHours > 0 ? waitRate : "",
+ waitingCharge: waitingCost,
+ totalFare: totalFare,
+ advancePaid: advancePaid > 0 ? advancePaid : 0,
+ dueAmount: dueAmount,
+ status: "Pending Confirmation"
+ };
+
+ var ownerNumber = "919635178010";
+ var ownerSmsNumber = "9635178010";
+
+ var waMessage = "*নতুন কার বুকিং - কেশিয়াড়ী অনলাইন কার বুকিং সার্ভিস*\n" +
+ "--------------------------------\n" +
+ "*বুকিং আইডি:* " + bookingId + "\n" +
+ "*বুকিং তারিখ:* " + todayFormatted + "\n" +
+ "*কাস্টমারের নাম:* " + customerName + "\n" +
+ "*কাস্টমারের ফোন:* " + customerPhone + "\n" +
+ "*গাড়ির মডেল:* " + carModel + "\n" +
+ "*যাত্রা শুরু:* " + startDateFmt + " (" + startTimeFmt + ")\n" +
+ "*ফেরার সময়:* " + stopDateFmt + " (" + stopTimeFmt + ")\n" +
+ "*রুট:* " + fullRouteText + "\n" +
+ "*দূরত্ব:* " + distance + " কিমি (" + rateNoteText + ")\n" +
+ "*ওয়েটিং চার্জ:* ₹" + waitingCost + " (" + waitingHours + " ঘণ্টা)\n" +
+ "*নাইট চার্জ:* ₹" + nightCost + "\n" +
+ "*সর্বমোট ভাড়া:* ₹" + totalFare + " (টোল ও পার্কিং আলাদা)\n" +
+ "*অ্যাডভান্স জমা:* ₹" + advancePaid + "\n" +
+ "*বাকি টাকা (Due):* ₹" + dueAmount + "\n" +
+ "--------------------------------\n" +
+ "⚠️ *বিশেষ দ্রষ্টব্য:* টোল ও পার্কিং চার্জ কাস্টমারকে আলাদাভাবে বহন করতে হবে।\n" +
+ "🚑 *অ্যাম্বুলেন্স বিজ্ঞপ্তি:* শুধুমাত্র অ্যাম্বুলেন্সের ক্ষেত্রে অক্সিজেনের চার্জ সম্পূর্ণ আলাদা ধার্য হবে।\n" +
+ "_(গাড়ির নাম্বার, ড্রাইভারের ফোন ও মালিকের ফোন কনফার্ম করে শীঘ্রই পাঠানো হচ্ছে)_";
+
+ var smsMessage = "নতুন কার বুকিং (কেশিয়াড়ী অনলাইন কার বুকিং সার্ভিস)\n" +
+ "বুকিং আইডি: " + bookingId + "\n" +
+ "কাস্টমার: " + customerName + " (" + customerPhone + ")\n" +
+ "গাড়ি: " + carModel + "\n" +
+ "যাত্রা শুরু: " + startDateFmt + " (" + startTimeFmt + ")\n" +
+ "ফেরার সময়: " + stopDateFmt + " (" + stopTimeFmt + ")\n" +
+ "রুট: " + fullRouteText + " (" + distance + " কিমি)\n" +
+ "মোট ভাড়া: Rs." + totalFare + " | অ্যাডভান্স: Rs." + advancePaid + " | বাকি: Rs." + dueAmount + " (বিঃদ্রঃ টোল ও পার্কিং আলাদা; অ্যাম্বুলেন্সে অক্সিজেন চার্জ আলাদা)";
+
+ var waUrl = "https://wa.me/" + ownerNumber + "?text=" + encodeURIComponent(waMessage);
+ var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+ var smsUrl = "sms:" + ownerSmsNumber + (isIOS ? "&body=" : "?body=") + encodeURIComponent(smsMessage);
+
+ var hasShownConfirmation = false;
+ function showConfirmation() {
+ if (hasShownConfirmation) return;
+ hasShownConfirmation = true;
+ isSubmittingBooking = false;
+
+ waBtn.disabled = false;
+ smsBtn.disabled = false;
+ waBtn.innerText = "📲 বুকিং জমা দিন ও ওনারকে WhatsApp পাঠান";
+ smsBtn.innerText = "💬 বুকিং জমা দিন ও ওনারকে নরমাল SMS পাঠান";
+
+ document.getElementById("bookingFormSection").style.display = "none";
+ document.getElementById("successSection").style.display = "block";
+ document.getElementById("confirmedIdBadge").innerText = bookingId;
+ document.getElementById("confirmedSummary").innerHTML =
+ "<strong>নাম:</strong> " + customerName + " (" + customerPhone + ")<br>" +
+ "<strong>গাড়ির মডেল:</strong> " + carModel + "<br>" +
+ "<strong>যাত্রা শুরু:</strong> " + startDateFmt + " (" + startTimeFmt + ")<br>" +
+ "<strong>ফেরার সময়:</strong> " + stopDateFmt + " (" + stopTimeFmt + ")<br>" +
+ "<strong>রুট:</strong> " + fullRouteText + " (" + distance + " কিমি)<br>" +
+ "<strong>মোট ভাড়া:</strong> ₹" + totalFare + " | <strong>অ্যাডভান্স:</strong> ₹" + advancePaid + " | <strong>বাকি (Due):</strong> ₹" + dueAmount + "<br>" +
+ "<span style='color:#b45309;font-weight:700;'>⚠️ বিঃদ্রঃ টোল ও পার্কিং চার্জ আলাদাভাবে (Extra) দিতে হবে।</span><br>" +
+ "<span style='color:#b91c1c;font-weight:700;'>🚑 শুধুমাত্র অ্যাম্বুলেন্সের ক্ষেত্রে অক্সিজেনের চার্জ সম্পূর্ণ আলাদা ধার্য হবে।</span>";
+
+ document.getElementById("waRedirectBtn").onclick = function() { window.open(waUrl, "_blank"); };
+ document.getElementById("smsRedirectBtn").onclick = function() { window.location.href = smsUrl; };
+
+ if (sendMode === "sms") {
+ window.location.href = smsUrl;
+ } else {
+ window.location.href = waUrl;
+ }
+ }
+
+ fetch(scriptURL, {
+ method: "POST",
+ mode: "no-cors",
+ headers: { "Content-Type": "text/plain;charset=utf-8" },
+ body: JSON.stringify(bookingData)
+ })
+ .then(function() {
+ setTimeout(showConfirmation, 700);
+ })
+ .catch(function() {
+ setTimeout(showConfirmation, 700);
+ });
+ }
+
+ function resetBookingForm() {
+ isSubmittingBooking = false;
+ document.getElementById("custName").value = "";
+ document.getElementById("custPhone").value = "";
+ document.getElementById("pickup").value = "Keshiary, West Bengal";
+ document.getElementById("viaStop").value = "";
+ document.getElementById("drop").value = "";
+ document.getElementById("distance").value = 0;
+ document.getElementById("waitingHours").value = 0;
+ document.getElementById("nightCharge").value = 0;
+ document.getElementById("nightChargeCheck").checked = false;
+ document.getElementById("advancePaid").value = 0;
+ document.getElementById("searchBookingInput").value = "";
+ document.getElementById("searchResultBox").style.display = "none";
+ lastQueriedPair = "";
+ document.getElementById("distStatus").style.display = "none";
+ document.getElementById("successSection").style.display = "none";
+ document.getElementById("bookingFormSection").style.display = "block";
+ updateMapsLink();
+ calculateFare();
+ syncLiveSheetData(false);
+ }
+
+ updateMapsLink();
+ calculateFare();
+ syncLiveSheetData(false);
+</script>
+
+</body>
+</html>
