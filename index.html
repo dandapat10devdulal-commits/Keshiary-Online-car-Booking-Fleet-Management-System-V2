@@ -9,7 +9,6 @@
  body { background-color: #f0f4f8; margin: 0; padding: 15px; display: flex; justify-content: center; }
  .container { background: #ffffff; max-width: 520px; width: 100%; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); overflow: hidden; }
  
- /* হেডার (বাংলা ও ইংরেজি বড় করে) */
  .header { background: linear-gradient(135deg, #0d47a1, #1565c0); color: #ffffff; padding: 22px 15px; text-align: center; }
  .header h1 { margin: 0; font-size: 24px; letter-spacing: 0.4px; line-height: 1.3; }
  .header .sub-en { margin: 3px 0 8px; font-size: 13.5px; color: #bbdefb; font-weight: 600; }
@@ -18,12 +17,10 @@
  .header-contact-pill { display: inline-block; margin-top: 4px; background: rgba(255, 255, 255, 0.18); border: 1.5px solid #ffeb3b; color: #ffffff; padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; letter-spacing: 0.3px; }
  .header-contact-pill a { color: #ffeb3b; text-decoration: none; }
 
- /* লাইভ সিঙ্ক টাইম ও বড় রিফ্রেশ বার */
  .live-banner { background: #e3f2fd; border-bottom: 1.5px solid #bbdefb; padding: 10px 14px; font-size: 12.5px; color: #0d47a1; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
  .refresh-btn-large { background: linear-gradient(135deg, #1565c0, #0d47a1); color: #ffffff; border: none; border-radius: 8px; padding: 9px 15px; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 6px rgba(13, 71, 161, 0.25); }
  .refresh-btn-large:hover { background: #0a3880; }
 
- /* নতুন ফ্লিট ড্যাশবোর্ড (মোট গাড়ি, Active সবুজ বাটন, Inactive লাল বাটন) */
  .fleet-dashboard { background: #f8fbff; border-bottom: 1.5px solid #d0e3ff; padding: 12px 15px; }
  .fleet-dash-header { font-size: 13px; font-weight: 700; color: #0d47a1; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
  .dash-cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
@@ -39,7 +36,6 @@
  .fleet-chip.on { background: #dcfce7; border-color: #22c55e; color: #14532d; }
  .fleet-chip.off { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
 
- /* বুকিং স্ট্যাটাস চেক প্যানেল */
  .status-check-panel { background: #fffde7; border-bottom: 2px solid #ffb300; padding: 12px 15px; }
  .status-check-title { font-size: 13px; font-weight: 700; color: #e65100; margin-bottom: 7px; }
  .status-check-row { display: flex; gap: 7px; }
@@ -67,6 +63,9 @@
  input[readonly] { background-color: #f5f7fa; color: #37474f; font-weight: 600; }
  .row { display: flex; gap: 10px; }
  .row .form-group { flex: 1; }
+ .route-box-group { background: #f8fbff; border: 1.5px solid #bbdefb; border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+ .route-box-group .form-group:last-child { margin-bottom: 0; }
+ .via-input { border-color: #fb8c00 !important; background: #fffdf9 !important; }
  .btn-row { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
  .btn-calc { flex: 1.45; min-width: 170px; background: #1976d2; color: #ffffff; border: none; padding: 10px 8px; font-size: 13px; font-weight: 600; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
  .btn-calc:hover { background: #0d47a1; }
@@ -189,13 +188,18 @@
  <div id="availabilityBox" class="avail-badge avail-check">⏳ গাড়ির লাইভ স্ট্যাটাস চেক করা হচ্ছে...</div>
  </div>
 
- <div class="row">
+ <div class="route-box-group">
  <div class="form-group">
- <label>কোথা থেকে (Pickup - বাংলা/English) *</label>
+ <label>১. গাড়ি ছাড়ার স্থান (Start Point) *</label>
  <input type="text" id="pickup" value="Keshiary, West Bengal" placeholder="যেমন: কেশিয়াড়ী / Keshiary" oninput="scheduleAutoDistance()" onblur="triggerAutoDistanceIfReady()" required>
  </div>
  <div class="form-group">
- <label>কোথায় যাবেন (Drop - বাংলা/English) *</label>
+ <label>২. ভায়া / কাস্টমার পিকআপ পয়েন্ট (Via - যদি মাঝপথে ওঠেন)</label>
+ <input type="text" id="viaPoint" class="via-input" placeholder="যেমন: কুলবনি / Kulboni (সরাসরি হলে খালি রাখুন)" oninput="scheduleAutoDistance()" onblur="triggerAutoDistanceIfReady()">
+ <span class="helper-text">কেশিয়াড়ী থেকে কুলবনি হয়ে গন্তব্যে গেলে এখানে 'কুলবনি' লিখুন</span>
+ </div>
+ <div class="form-group">
+ <label>৩. কোথায় যাবেন (Destination / Drop) *</label>
  <input type="text" id="drop" placeholder="যেমন: বেলদা / কলকাতা / Bhubaneswar" oninput="scheduleAutoDistance()" onblur="triggerAutoDistanceIfReady()" required>
  </div>
  </div>
@@ -333,9 +337,7 @@
 </div>
 
 <script>
- // Google Sheet (Keshiary Online Car Booking & Fleet Management System V2)-এর Apps Script Web App URL
- var scriptURL = "https://script.google.com/macros/s/AKfycbxNtWPloaMXkLRbOIk68mzxfJ3XJ0d8oMA0v3IP99H4S0CIXJ-_xBRD5YV4AXsQeol9/exec";
- // Google Sheet ID
+ var scriptURL = "https://script.google.com/macros/s/AKfycby1O7dwDIezGSQy6wOrBVo6Zuk90vG2ffan8EC4nl-i7iwM_3ErByZor3c9zjrOQ07t/exec";
  var sheetId = "1Y6izwImLOFxyBk0g_QmfcUxTI5N1q64nzgKLR-vbadk";
 
  var now = new Date();
@@ -346,7 +348,6 @@
  document.getElementById("searchBookingInput").value = "";
  document.getElementById("searchResultBox").style.display = "none";
 
- // লাইভ ঘড়ি (প্রতি সেকেন্ডে আপডেট হবে)
  function updateLiveClock() {
  var d = new Date();
  var hh = String(d.getHours()).padStart(2, "0");
@@ -484,7 +485,6 @@
  return false;
  }
 
- // ড্যাশবোর্ডে মোট গাড়ি, সবুজ বাটনে Active সংখ্যা এবং লাল বাটনে Inactive সংখ্যা দেখানো
  function renderFleetDashboard() {
  var chipsBox = document.getElementById("fleetSummaryChips");
  var keys = Object.keys(liveAvailabilityData);
@@ -688,7 +688,6 @@
  });
  }
 
- // প্রতি ১৫ সেকেন্ডে অটো-সিঙ্ক চালু থাকবে
  setInterval(function() {
  if (!document.hidden) syncLiveSheetData(false);
  }, 15000);
@@ -908,13 +907,20 @@
 
  function updateMapsLink() {
  var pickup = document.getElementById("pickup").value.trim() || "Keshiary, West Bengal";
+ var via = document.getElementById("viaPoint").value.trim();
  var drop = document.getElementById("drop").value.trim();
  var linkEl = document.getElementById("googleMapsLink");
  var mapplsEl = document.getElementById("mapplsLink");
  var originEnc = encodeURIComponent(pickup);
+
  if (drop) {
- linkEl.href = "https://www.google.com/maps/dir/?api=1&origin=" + originEnc + "&destination=" + encodeURIComponent(drop) + "&travelmode=driving";
+ var wpParam = via ? ("&waypoints=" + encodeURIComponent(via)) : "";
+ linkEl.href = "https://www.google.com/maps/dir/?api=1&origin=" + originEnc + wpParam + "&destination=" + encodeURIComponent(drop) + "&travelmode=driving";
+ if (via) {
+ mapplsEl.href = "https://www.mappls.com/direction/" + originEnc + "/via/" + encodeURIComponent(via) + "/to/" + encodeURIComponent(drop);
+ } else {
  mapplsEl.href = "https://www.mappls.com/direction/" + originEnc + "/to/" + encodeURIComponent(drop);
+ }
  } else {
  linkEl.href = "https://www.google.com/maps/dir/?api=1&origin=" + originEnc + "&travelmode=driving";
  mapplsEl.href = "https://www.mappls.com/";
@@ -924,7 +930,7 @@
  function checkMapsReady() {
  var drop = document.getElementById("drop").value.trim();
  if (!drop) {
- alert("আগে 'কোথায় যাবেন (Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Google Maps বাটনে চাপ দিন।");
+ alert("আগে 'কোথায় যাবেন (Destination / Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Google Maps বাটনে চাপ দিন।");
  document.getElementById("drop").focus();
  return false;
  }
@@ -935,7 +941,7 @@
  function checkMapplsReady() {
  var drop = document.getElementById("drop").value.trim();
  if (!drop) {
- alert("আগে 'কোথায় যাবেন (Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Mappls (টোল ও রুট) বাটনে চাপ দিন।");
+ alert("আগে 'কোথায় যাবেন (Destination / Drop)' ঘরে গন্তব্যস্থলের নাম লিখুন, তারপর Mappls (টোল ও রুট) বাটনে চাপ দিন।");
  document.getElementById("drop").focus();
  return false;
  }
@@ -964,17 +970,18 @@
 
  function fetchGoogleMapsDistance(isAuto) {
  var pickup = document.getElementById("pickup").value.trim();
+ var via = document.getElementById("viaPoint").value.trim();
  var drop = document.getElementById("drop").value.trim();
  var btn = document.getElementById("calcDistBtn");
  var statusBox = document.getElementById("distStatus");
  var distInput = document.getElementById("distance");
 
  if (!pickup || !drop) {
- if (!isAuto) alert("অনুগ্রহ করে 'কোথা থেকে (Pickup)' এবং 'কোথায় যাবেন (Drop)' দুটি ঘরই পূরণ করুন।");
+ if (!isAuto) alert("অনুগ্রহ করে 'গাড়ি ছাড়ার স্থান' এবং 'কোথায় যাবেন (Drop)' ঘর দুটি পূরণ করুন।");
  return;
  }
 
- var currentPair = pickup.toLowerCase() + "||" + drop.toLowerCase();
+ var currentPair = pickup.toLowerCase() + "||" + via.toLowerCase() + "||" + drop.toLowerCase();
  if (isAuto && currentPair === lastQueriedPair) return;
  lastQueriedPair = currentPair;
 
@@ -984,8 +991,11 @@
  statusBox.style.display = "block";
  statusBox.style.background = "#e3f2fd";
  statusBox.style.color = "#0d47a1";
- statusBox.innerText = "সরাসরি Google Maps থেকে রাস্তার দূরত্ব আনা হচ্ছে, একটু অপেক্ষা করুন...";
+ statusBox.innerText = via
+ ? ("সরাসরি Google Maps থেকে " + pickup + " ➔ " + via + " ➔ " + drop + " রুটের দূরত্ব মাপা হচ্ছে...")
+ : "সরাসরি Google Maps থেকে রাস্তার দূরত্ব আনা হচ্ছে, একটু অপেক্ষা করুন...";
 
+ if (!via) {
  fetch(scriptURL + "?action=distance&origin=" + encodeURIComponent(pickup) + "&destination=" + encodeURIComponent(drop))
  .then(function(res) { return res.json(); })
  .then(function(data) {
@@ -1013,6 +1023,42 @@
  statusBox.style.color = "#e65100";
  statusBox.innerText = "⚠️ সার্ভারের সাথে সংযোগ হয়নি। Apps Script-এ নতুন কোড Deploy করুন অথবা নিজে কিমি লিখুন।";
  });
+ } else {
+ // ভায়া রুট থাকলে: (Start -> Via) + (Via -> Drop) দুটো অংশের দূরত্ব যোগ করে মোট দূরত্ব বের করা হচ্ছে
+ Promise.all([
+ fetch(scriptURL + "?action=distance&origin=" + encodeURIComponent(pickup) + "&destination=" + encodeURIComponent(via)).then(function(r) { return r.json(); }),
+ fetch(scriptURL + "?action=distance&origin=" + encodeURIComponent(via) + "&destination=" + encodeURIComponent(drop)).then(function(r) { return r.json(); })
+ ])
+ .then(function(results) {
+ btn.disabled = false;
+ btn.innerText = "🗺️ Google Maps থেকে দূরত্ব নিন";
+ var leg1 = results[0];
+ var leg2 = results[1];
+ if (leg1 && leg1.status === "success" && leg2 && leg2.status === "success" && leg1.oneWayKm > 0 && leg2.oneWayKm > 0) {
+ var totalOneWay = Math.round((Number(leg1.oneWayKm) + Number(leg2.oneWayKm)) * 10) / 10;
+ var totalRoundTrip = Math.round((Number(leg1.roundTripKm) + Number(leg2.roundTripKm)) * 10) / 10;
+ distInput.value = totalRoundTrip;
+ autoDetectNightCharge();
+ calculateFare();
+ statusBox.style.background = "#e8f5e9";
+ statusBox.style.color = "#1b5e20";
+ statusBox.innerText = "✅ ভায়া রুট দূরত্ব (" + pickup + " ➔ " + via + " [" + leg1.oneWayKm + " কিমি] + " + via + " ➔ " + drop + " [" + leg2.oneWayKm + " কিমি]): একপিঠ " + totalOneWay + " কিমি | আপ-ডাউন মোট: " + totalRoundTrip + " কিমি";
+ } else {
+ lastQueriedPair = "";
+ statusBox.style.background = "#fff3e0";
+ statusBox.style.color = "#e65100";
+ statusBox.innerText = "⚠️ ভায়া জায়গাটি বা গন্তব্য খুঁজে পাওয়া যায়নি। বানান ঠিক করে লিখুন অথবা নিজে মোট কিমি লিখুন।";
+ }
+ })
+ .catch(function() {
+ lastQueriedPair = "";
+ btn.disabled = false;
+ btn.innerText = "🗺️ Google Maps থেকে দূরত্ব নিন";
+ statusBox.style.background = "#fff3e0";
+ statusBox.style.color = "#e65100";
+ statusBox.innerText = "⚠️ সার্ভারের সাথে সংযোগ হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা নিজে কিমি লিখুন।";
+ });
+ }
  }
 
  function getLocalSlabFare(model, km) {
@@ -1105,10 +1151,10 @@
  }
 
  function confirmBooking(sendMode) {
- // বাংলা বা ইংরেজি যে ভাষায় কাস্টমার ইনপুট দেবেন, ঠিক সেই ভাষাতেই হুবহু সেভ ও পাঠানো হবে
  var customerName = document.getElementById("custName").value.trim();
  var customerPhone = document.getElementById("custPhone").value.trim();
- var pickup = document.getElementById("pickup").value.trim();
+ var pickupRaw = document.getElementById("pickup").value.trim();
+ var viaRaw = document.getElementById("viaPoint").value.trim();
  var drop = document.getElementById("drop").value.trim();
  var travelDate = document.getElementById("travelDate").value;
  var travelTime = document.getElementById("travelTime").value;
@@ -1129,7 +1175,7 @@
  var totalFare = parseFloat(document.getElementById("totalFare").value) || 0;
  var dueAmount = parseFloat(document.getElementById("dueAmount").value) || 0;
 
- if (!customerName || !customerPhone || !pickup || !drop || !travelDate || !travelTime || !returnDate || !returnTime) {
+ if (!customerName || !customerPhone || !pickupRaw || !drop || !travelDate || !travelTime || !returnDate || !returnTime) {
  alert("অনুগ্রহ করে নাম, মোবাইল নম্বর, গন্তব্য, যাত্রার তারিখ-সময় এবং ফেরার তারিখ-সময় পূরণ করুন।");
  return;
  }
@@ -1141,6 +1187,10 @@
  alert("অনুগ্রহ করে আগে Google Maps থেকে দূরত্ব (KM) বের করুন অথবা মোট দূরত্ব লিখুন।");
  return;
  }
+
+ var pickupForSheet = viaRaw ? (pickupRaw + " (Via: " + viaRaw + ")") : pickupRaw;
+ var routeDisplay = viaRaw ? (pickupRaw + " ➔ " + viaRaw + " ➔ " + drop) : (pickupRaw + " ➔ " + drop);
+ var routeSmsDisplay = viaRaw ? (pickupRaw + " -> " + viaRaw + " -> " + drop) : (pickupRaw + " -> " + drop);
 
  var bookingId = generateBookingId();
  var todayFormatted = formatDateDDMMYYYY(localIsoDate);
@@ -1170,7 +1220,8 @@
  journeyStartTime: startTimeFmt,
  journeyStopDate: stopDateFmt,
  returnTime: stopTimeFmt,
- pickup: pickup,
+ pickup: pickupForSheet,
+ via: viaRaw,
  drop: drop,
  distance: distance,
  ratePerKm: distance > 100 ? ratePerKm : "",
@@ -1196,7 +1247,7 @@
  "*গাড়ির মডেল:* " + carModel + "\n" +
  "*যাত্রা শুরু:* " + startDateFmt + " (" + startTimeFmt + ")\n" +
  "*ফেরার সময়:* " + stopDateFmt + " (" + stopTimeFmt + ")\n" +
- "*রুট:* " + pickup + " ➔ " + drop + "\n" +
+ "*রুট:* " + routeDisplay + "\n" +
  "*দূরত্ব:* " + distance + " কিমি (" + rateNoteText + ")\n" +
  "*ওয়েটিং চার্জ:* ₹" + waitingCost + " (" + waitingHours + " ঘণ্টা)\n" +
  "*নাইট চার্জ:* ₹" + nightCost + "\n" +
@@ -1214,7 +1265,7 @@
  "গাড়ি: " + carModel + "\n" +
  "যাত্রা শুরু: " + startDateFmt + " (" + startTimeFmt + ")\n" +
  "ফেরার সময়: " + stopDateFmt + " (" + stopTimeFmt + ")\n" +
- "রুট: " + pickup + " -> " + drop + " (" + distance + " কিমি)\n" +
+ "রুট: " + routeSmsDisplay + " (" + distance + " কিমি)\n" +
  "মোট ভাড়া: Rs." + totalFare + " | অ্যাডভান্স: Rs." + advancePaid + " | বাকি: Rs." + dueAmount + " (বিঃদ্রঃ টোল ও পার্কিং আলাদা; অ্যাম্বুলেন্সে অক্সিজেন চার্জ আলাদা)";
 
  var waUrl = "https://wa.me/" + ownerNumber + "?text=" + encodeURIComponent(waMessage);
@@ -1233,7 +1284,7 @@
  "<strong>গাড়ির মডেল:</strong> " + carModel + "<br>" +
  "<strong>যাত্রা শুরু:</strong> " + startDateFmt + " (" + startTimeFmt + ")<br>" +
  "<strong>ফেরার সময়:</strong> " + stopDateFmt + " (" + stopTimeFmt + ")<br>" +
- "<strong>রুট:</strong> " + pickup + " ➔ " + drop + " (" + distance + " কিমি)<br>" +
+ "<strong>রুট:</strong> " + routeDisplay + " (" + distance + " কিমি)<br>" +
  "<strong>মোট ভাড়া:</strong> ₹" + totalFare + " | <strong>অ্যাডভান্স:</strong> ₹" + advancePaid + " | <strong>বাকি (Due):</strong> ₹" + dueAmount + "<br>" +
  "<span style='color:#b45309;font-weight:700;'>⚠️ বিঃদ্রঃ টোল ও পার্কিং চার্জ আলাদাভাবে (Extra) দিতে হবে।</span><br>" +
  "<span style='color:#b91c1c;font-weight:700;'>🚑 শুধুমাত্র অ্যাম্বুলেন্সের ক্ষেত্রে অক্সিজেনের চার্জ সম্পূর্ণ আলাদা ধার্য হবে।</span>";
@@ -1258,6 +1309,7 @@
  document.getElementById("custName").value = "";
  document.getElementById("custPhone").value = "";
  document.getElementById("pickup").value = "Keshiary, West Bengal";
+ document.getElementById("viaPoint").value = "";
  document.getElementById("drop").value = "";
  document.getElementById("distance").value = 0;
  document.getElementById("waitingHours").value = 0;
