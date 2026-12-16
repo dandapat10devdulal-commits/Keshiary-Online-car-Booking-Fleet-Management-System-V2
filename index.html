@@ -136,11 +136,11 @@
  <span class="lbl">মোট গাড়ি (Total)</span>
  </div>
  <div class="dash-card card-active">
- <span class="num" id="dashActiveCars">10</span>
+ <span class="num" id="dashActiveCars">9</span>
  <span class="lbl">🟢 Active (খালি)</span>
  </div>
  <div class="dash-card card-inactive">
- <span class="num" id="dashInactiveCars">1</span>
+ <span class="num" id="dashInactiveCars">2</span>
  <span class="lbl">🔴 Inactive (ব্যস্ত)</span>
  </div>
  </div>
@@ -337,7 +337,7 @@
 </div>
 
 <script>
- var scriptURL = "https://script.google.com/macros/s/AKfycby1O7dwDIezGSQy6wOrBVo6Zuk90vG2ffan8EC4nl-i7iwM_3ErByZor3c9zjrOQ07t/exec";
+ var scriptURL = "https://script.google.com/macros/s/AKfycbxhS7W4fur-1XLsZ6Ve-ZP0BQjxSR5ayat9Xo_CCucQp9TIjPJWtjNz1HQc7ygziwJF/exec";
  var sheetId = "1Y6izwImLOFxyBk0g_QmfcUxTI5N1q64nzgKLR-vbadk";
 
  var now = new Date();
@@ -365,6 +365,7 @@
  var hasLiveAvailabilityLoaded = false;
  var liveRateMap = {};
  var liveLocalSlabMap = {};
+ var isSubmittingBooking = false;
 
  function normKey(str) {
  return String(str || "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -647,9 +648,9 @@
  var hh = String(tNow.getHours()).padStart(2, "0");
  var mm = String(tNow.getMinutes()).padStart(2, "0");
  var ss = String(tNow.getSeconds()).padStart(2, "0");
- banner.innerText = "🟡 শিট পড়া হয়েছে (" + hh + ":" + mm + ":" + ss + ") — বুকিং সেভ ও সার্চের জন্য Apps Script New Version Deploy করুন";
+ banner.innerText = "🟡 শিট পড়া হয়েছে (" + hh + ":" + mm + ":" + ss + ") — Apps Script Deploy চেক করুন";
  } else {
- banner.innerText = "⚠️ Apps Script New Version Deploy করুন";
+ banner.innerText = "⚠️ সার্ভার সংযোগ চেক করুন";
  updateModelAvailabilityUI();
  }
  });
@@ -729,6 +730,12 @@
  var waOwnerLink = "https://wa.me/91" + String(ownerPh).replace(/[^0-9]/g, "") + "?text=" + encodeURIComponent("নমস্কার, আমার বুকিং আইডি " + data.bookingId + " সম্পর্কে জানতে চাইছি।");
  var smsOwnerLink = "sms:" + String(ownerPh).replace(/[^0-9]/g, "") + "?body=" + encodeURIComponent("বুকিং আইডি: " + data.bookingId + " সম্পর্কে জানতে চাইছি।");
 
+ var timeLineHtml = "";
+ if (data.pickupDate || data.pickupTime) {
+ timeLineHtml = '<div><strong>যাত্রা:</strong> ' + (data.pickupDate || "") + ' (' + (data.pickupTime || "") + ')' +
+ (data.returnDate ? (' | <strong>ফেরা:</strong> ' + data.returnDate) : '') + '</div>';
+ }
+
  resBox.innerHTML =
  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">' +
  '<strong>🆔 ' + data.bookingId + '</strong>' +
@@ -737,6 +744,7 @@
  '<div class="confirmed-details-card">' +
  '<div><strong>পার্টি:</strong> ' + data.customerName + ' | <strong>মডেল:</strong> ' + data.carModel + '</div>' +
  '<div><strong>রুট:</strong> ' + data.pickup + ' ➔ ' + data.drop + '</div>' +
+ timeLineHtml +
  '<div><strong>গাড়ির নাম্বার:</strong> <span style="color:#0d47a1;font-weight:700;">' + (data.assignedCar || "কনফার্ম হলে নির্ধারিত হবে") + '</span></div>' +
  '<div><strong>ড্রাইভার:</strong> ' + (data.driverName || "-") + (data.driverPhone ? ' (<a href="tel:' + data.driverPhone + '">' + data.driverPhone + '</a>)' : '') + '</div>' +
  '<div><strong>মালিক:</strong> ' + (data.ownerName || "Devdulal Dandapat") + ' (<a href="tel:' + ownerPh + '">' + ownerPh + '</a>)</div>' +
@@ -779,8 +787,10 @@
  if (availCount > 0) {
  box.className = "avail-badge avail-yes";
  box.innerText = "🟢 Active — এই মডেলের " + availCount + " টি গাড়ি এখন বুকিংয়ের জন্য খালি আছে";
+ if (!isSubmittingBooking) {
  submitBtn.disabled = false;
  submitSmsBtn.disabled = false;
+ }
  } else {
  box.className = "avail-badge avail-no";
  box.innerText = "🔴 Inactive — এই মডেলের গাড়ি বর্তমানে ভাড়ায় ব্যস্ত বা বন্ধ আছে (বুকিং বন্ধ)";
@@ -790,8 +800,10 @@
  } else {
  box.className = "avail-badge avail-check";
  box.innerText = "✅ বুকিংয়ের জন্য উপলব্ধ (লাইভ সিঙ্ক প্রস্তুত)";
+ if (!isSubmittingBooking) {
  submitBtn.disabled = false;
  submitSmsBtn.disabled = false;
+ }
  }
  }
 
@@ -1112,6 +1124,8 @@
  }
 
  function confirmBooking(sendMode) {
+ if (isSubmittingBooking) return;
+
  var customerName = document.getElementById("custName").value.trim();
  var customerPhone = document.getElementById("custPhone").value.trim();
  var pickup = document.getElementById("pickup").value.trim();
@@ -1149,6 +1163,7 @@
  return;
  }
 
+ isSubmittingBooking = true;
  var bookingId = generateBookingId();
  var todayFormatted = formatDateDDMMYYYY(localIsoDate);
  var startDateFmt = formatDateDDMMYYYY(travelDate);
@@ -1170,6 +1185,7 @@
  waBtn.disabled = true;
  smsBtn.disabled = true;
  waBtn.innerText = "বুকিং সেভ হচ্ছে, অপেক্ষা করুন...";
+ smsBtn.innerText = "অপেক্ষা করুন...";
 
  var bookingData = {
  bookingId: bookingId,
@@ -1233,10 +1249,17 @@
  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
  var smsUrl = "sms:" + ownerSmsNumber + (isIOS ? "&body=" : "?body=") + encodeURIComponent(smsMessage);
 
+ var hasShownConfirmation = false;
  function showConfirmation() {
+ if (hasShownConfirmation) return;
+ hasShownConfirmation = true;
+ isSubmittingBooking = false;
+
  waBtn.disabled = false;
  smsBtn.disabled = false;
  waBtn.innerText = "📲 বুকিং জমা দিন ও ওনারকে WhatsApp পাঠান";
+ smsBtn.innerText = "💬 বুকিং জমা দিন ও ওনারকে নরমাল SMS পাঠান";
+
  document.getElementById("bookingFormSection").style.display = "none";
  document.getElementById("successSection").style.display = "block";
  document.getElementById("confirmedIdBadge").innerText = bookingId;
@@ -1249,11 +1272,16 @@
  "<strong>মোট ভাড়া:</strong> ₹" + totalFare + " | <strong>অ্যাডভান্স:</strong> ₹" + advancePaid + " | <strong>বাকি (Due):</strong> ₹" + dueAmount + "<br>" +
  "<span style='color:#b45309;font-weight:700;'>⚠️ বিঃদ্রঃ টোল ও পার্কিং চার্জ আলাদাভাবে (Extra) দিতে হবে।</span><br>" +
  "<span style='color:#b91c1c;font-weight:700;'>🚑 শুধুমাত্র অ্যাম্বুলেন্সের ক্ষেত্রে অক্সিজেনের চার্জ সম্পূর্ণ আলাদা ধার্য হবে।</span>";
+
  document.getElementById("waRedirectBtn").onclick = function() { window.open(waUrl, "_blank"); };
  document.getElementById("smsRedirectBtn").onclick = function() { window.location.href = smsUrl; };
 
- if (sendMode === "sms") { window.location.href = smsUrl; }
- else { window.location.href = waUrl; }
+ // শুধুমাত্র যে বাটনে ক্লিক করা হয়েছে সেই একটি অ্যাপেই মেসেজ খুলবে
+ if (sendMode === "sms") {
+ window.location.href = smsUrl;
+ } else {
+ window.location.href = waUrl;
+ }
  }
 
  fetch(scriptURL, {
@@ -1265,10 +1293,13 @@
  .then(function() {
  setTimeout(showConfirmation, 700);
  })
- .catch(showConfirmation);
+ .catch(function() {
+ setTimeout(showConfirmation, 700);
+ });
  }
 
  function resetBookingForm() {
+ isSubmittingBooking = false;
  document.getElementById("custName").value = "";
  document.getElementById("custPhone").value = "";
  document.getElementById("pickup").value = "Keshiary, West Bengal";
