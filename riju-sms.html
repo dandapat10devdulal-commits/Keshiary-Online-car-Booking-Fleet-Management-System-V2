@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riju Ambulance SMS</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+            background-color: #f4f6f8;
+        }
+        .btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 24px;
+            background-color: #d93025;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h3>রিজু অ্যাম্বুলেন্স সার্ভিস — SMS খোলা হচ্ছে...</h3>
+    <p>যদি নিজে থেকে না খোলে, তবে নিচের বাটনে ক্লিক করুন:</p>
+    <a id="smsLink" class="btn" href="#">Open SMS App</a>
+
+    <script>
+        (function() {
+            const params = new URLSearchParams(window.location.search);
+            const phone = params.get('phone') || '';
+            const message = params.get('body') || params.get('message') || params.get('text') || '';
+
+            const smsUrl = 'sms:' + phone + '?body=' + encodeURIComponent(message);
+
+            const linkElement = document.getElementById('smsLink');
+            linkElement.href = smsUrl;
+
+            // স্বয়ংক্রিয়ভাবে মেসেজ অ্যাপ ওপেন করবে
+            window.location.href = smsUrl;
+        })();
+    </script>
+</body>
+</html>
